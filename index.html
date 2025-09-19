@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>GPS Route Builder</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+        }
+        
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            padding: 10px;
+            max-width: 100%;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #2c77d1, #1a5cb4);
+            color: white;
+            padding: 15px;
+            text-align: center;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        header h1 {
+            font-size: 1.5rem;
+            margin-bottom: 5px;
+        }
+        
+        header p {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+        
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            gap: 10px;
+            overflow: hidden;
+        }
+        
+        #map {
+            flex: 1;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .controls {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .btn {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #2c77d1, #1a5cb4);
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #4caf50, #2e7d32);
+            color: white;
+        }
+        
+        .btn-warning {
+            background: linear-gradient(135deg, #ff9800, #f57c00);
+            color: white;
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        
+        .status-bar {
+            background: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.9rem;
+        }
+        
+        .route-list {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .route-list h3 {
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .route-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .route-item:last-child {
+            border-bottom: none;
+        }
+        
+        .route-info {
+            flex: 1;
+        }
+        
+        .route-name {
+            font-weight: 600;
+            margin-bottom: 3px;
+        }
+        
+        .route-details {
+            font-size: 0.85rem;
+            color: #666;
+        }
+        
+        .route-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .action-btn {
+            background: none;
+            border: none;
+            color: #2c77d1;
+            cursor: pointer;
+            font-size: 1.1rem;
+        }
+        
+        .action-btn:hover {
+            color: #1a5cb4;
+        }
+        
+        .instructions {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .instructions h3 {
+            margin-bottom: 10px;
+            color: #2c77d1;
+        }
+        
+        .instructions ul {
+            padding-left: 20px;
+        }
+        
+        .instructions li {
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+        
+        @media (max-width: 768px) {
+            .controls {
+                flex-direction: column;
+            }
+            
+            .btn {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-route"></i> GPS Route Builder</h1>
+            <p>Set start point and add checkpoints to create routes</p>
+        </header>
+        
+        <div class="status-bar">
+            <div class="status-item">
+                <i class="fas fa-map-marker-alt"></i>
+                <span id="location-status">Waiting for location...</span>
+            </div>
+            <div class="status-item">
+                <i class="fas fa-check-circle"></i>
+                <span id="checkpoint-count">0/10 checkpoints</span>
+            </div>
+        </div>
+        
+        <div class="app-container">
+            <div id="map"></div>
+            
+            <div class="controls">
+                <button id="start-btn" class="btn btn-primary">
+                    <i class="fas fa-map-marker-alt"></i> Set Start Point
+                </button>
+                <button id="checkpoint-btn" class="btn btn-secondary">
+                    <i class="fas fa-flag"></i> Add Checkpoint
+                </button>
+                <button id="save-route-btn" class="btn btn-success">
+                    <i class="fas fa-save"></i> Save Route
+                </button>
+                <button id="clear-btn" class="btn btn-warning">
+                    <i class="fas fa-trash-alt"></i> Clear All
+                </button>
+            </div>
+            
+            <div class="route-list">
+                <h3><i class="fas fa-history"></i> Saved Routes</h3>
+                <div id="routes-container">
+                    <!-- Routes will be added here dynamically -->
+                </div>
+            </div>
+        </div>
+        
+        <div class="instructions">
+            <h3><i class="fas fa-info-circle"></i> How to Use</h3>
+            <ul>
+                <li>Press "Set Start Point" to use your current GPS location</li>
+                <li>Press "Add Checkpoint" to add up to 10 locations</li>
+                <li>Press "Save Route" to store your route with all checkpoints</li>
+                <li>Use "Clear All" to reset the current route</li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Initialize the map
+        const map = L.map('map').setView([51.505, -0.09], 13);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        
+        // Variables to store data
+        let startMarker = null;
+        let checkpointMarkers = [];
+        let routeLines = [];
+        let routes = [];
+        let currentRoute = {
+            name: '',
+            start: null,
+            checkpoints: []
+        };
+        
+        // DOM Elements
+        const startBtn = document.getElementById('start-btn');
+        const checkpointBtn = document.getElementById('checkpoint-btn');
+        const saveRouteBtn = document.getElementById('save-route-btn');
+        const clearBtn = document.getElementById('clear-btn');
+        const locationStatus = document.getElementById('location-status');
+        const checkpointCount = document.getElementById('checkpoint-count');
+        const routesContainer = document.getElementById('routes-container');
+        
+        // Update checkpoint counter
+        function updateCheckpointCount() {
+            checkpointCount.textContent = `${currentRoute.checkpoints.length}/10 checkpoints`;
+            
+            // Disable buttons based on state
+            checkpointBtn.disabled = currentRoute.checkpoints.length >= 10;
+            saveRouteBtn.disabled = !currentRoute.start || currentRoute.checkpoints.length === 0;
+        }
+        
+        // Update location status
+        function updateLocationStatus(status) {
+            locationStatus.textContent = status;
+        }
+        
+        // Set start point using GPS
+        startBtn.addEventListener('click', () => {
+            updateLocationStatus("Getting your location...");
+            
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        
+                        // Remove previous start marker if exists
+                        if (startMarker) {
+                            map.removeLayer(startMarker);
+                        }
+                        
+                        // Add new start marker
+                        startMarker = L.marker([lat, lng], {
+                            title: "Start Point",
+                            draggable: true
+                        }).addTo(map)
+                        .bindPopup("Start Point")
+                        .openPopup();
+                        
+                        // Update current route
+                        currentRoute.start = [lat, lng];
+                        updateLocationStatus("Start point set");
+                        updateCheckpointCount();
+                        
+                        // Center map on start point
+                        map.setView([lat, lng], 15);
+                    },
+                    (error) => {
+                        switch(error.code) {
+                            case error.PERMISSION_DENIED:
+                                updateLocationStatus("Location access denied");
+                                break;
+                            case error.POSITION_UNAVAILABLE:
+                                updateLocationStatus("Location information unavailable");
+                                break;
+                            case error.TIMEOUT:
+                                updateLocationStatus("Location request timeout");
+                                break;
+                            default:
+                                updateLocationStatus("An unknown error occurred");
+                                break;
+                        }
+                    },
+                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+                );
+            } else {
+                updateLocationStatus("Geolocation is not supported by this browser.");
+            }
+        });
+        
+        // Add checkpoint
+        checkpointBtn.addEventListener('click', () => {
+            if (!currentRoute.start) {
+                alert("Please set a start point first!");
+                return;
+            }
+            
+            if (currentRoute.checkpoints.length >= 10) {
+                alert("Maximum of 10 checkpoints reached!");
+                return;
+            }
+            
+            updateLocationStatus("Adding checkpoint...");
+            
+            // For demo purposes, we'll use the current map center
+            // In a real app, you'd get this from user interaction
+            const center = map.getCenter();
+            const lat = center.lat;
+            const lng = center.lng;
+            
+            // Add checkpoint marker
+            const marker = L.marker([lat, lng], {
+                title: `Checkpoint ${currentRoute.checkpoints.length + 1}`,
+                draggable: true
+            }).addTo(map)
+            .bindPopup(`Checkpoint ${currentRoute.checkpoints.length + 1}`);
+            
+            // Store the checkpoint
+            currentRoute.checkpoints.push([lat, lng]);
+            checkpointMarkers.push(marker);
+            
+            updateLocationStatus("Checkpoint added");
+            updateCheckpointCount();
+            
+            // Draw route line
+            drawRoute();
+        });
+        
+        // Save route
+        saveRouteBtn.addEventListener('click', () => {
+            if (!currentRoute.start || currentRoute.checkpoints.length === 0) {
+                alert("Please set a start point and at least one checkpoint!");
+                return;
+            }
+            
+            const routeName = prompt("Enter a name for this route:", `Route ${routes.length + 1}`);
+            if (routeName) {
+                // Create a copy of the current route
+                const savedRoute = {
+                    id: Date.now(),
+                    name: routeName,
+                    start: [...currentRoute.start],
+                    checkpoints: [...currentRoute.checkpoints]
+                };
+                
+                routes.push(savedRoute);
+                renderRoutes();
+                updateLocationStatus(`Route "${routeName}" saved!`);
+                
+                // Reset current route but keep the start point
+                currentRoute = {
+                    name: '',
+                    start: currentRoute.start,
+                    checkpoints: []
+                };
+                checkpointMarkers = [];
+                updateCheckpointCount();
+                clearRouteLines();
+            }
+        });
+        
+        // Clear all
+        clearBtn.addEventListener('click', () => {
+            if (confirm("Are you sure you want to clear the current route?")) {
+                // Remove markers and lines
+                if (startMarker) {
+                    map.removeLayer(startMarker);
+                    startMarker = null;
+                }
+                
+                checkpointMarkers.forEach(marker => map.removeLayer(marker));
+                checkpointMarkers = [];
+                
+                clearRouteLines();
+                
+                // Reset current route
+                currentRoute = {
+                    name: '',
+                    start: null,
+                    checkpoints: []
+                };
+                
+                updateLocationStatus("Current route cleared");
+                updateCheckpointCount();
+            }
+        });
+        
+        // Draw the route on the map
+        function drawRoute() {
+            clearRouteLines();
+            
+            if (!currentRoute.start || currentRoute.checkpoints.length === 0) return;
+            
+            // Create a list of coordinates for the line
+            const coords = [currentRoute.start];
+            coords.push(...currentRoute.checkpoints);
+            
+            // Draw the line
+            const routeLine = L.polyline(coords, {
+                color: '#2c77d1',
+                weight: 5,
+                opacity: 0.8
+            }).addTo(map);
+            
+            routeLines.push(routeLine);
+        }
+        
+        // Clear all route lines
+        function clearRouteLines() {
+            routeLines.forEach(line => map.removeLayer(line));
+            routeLines = [];
+        }
+        
+        // Render saved routes
+        function renderRoutes() {
+            routesContainer.innerHTML = '';
+            
+            if (routes.length === 0) {
+                routesContainer.innerHTML = '<p>No routes saved yet</p>';
+                return;
+            }
+            
+            routes.forEach(route => {
+                const routeElement = document.createElement('div');
+                routeElement.className = 'route-item';
+                
+                routeElement.innerHTML = `
+                    <div class="route-info">
+                        <div class="route-name">${route.name}</div>
+                        <div class="route-details">${route.checkpoints.length} checkpoints</div>
+                    </div>
+                    <div class="route-actions">
+                        <button class="action-btn" data-action="view" data-id="${route.id}">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                        <button class="action-btn" data-action="delete" data-id="${route.id}">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+                
+                routesContainer.appendChild(routeElement);
+            });
+            
+            // Add event listeners to action buttons
+            document.querySelectorAll('.action-btn[data-action="view"]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = parseInt(btn.getAttribute('data-id'));
+                    viewRoute(id);
+                });
+            });
+            
+            document.querySelectorAll('.action-btn[data-action="delete"]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = parseInt(btn.getAttribute('data-id'));
+                    deleteRoute(id);
+                });
+            });
+        }
+        
+        // View a saved route
+        function viewRoute(id) {
+            const route = routes.find(r => r.id === id);
+            if (!route) return;
+            
+            // Highlight the route on map
+            clearRouteLines();
+            
+            const coords = [route.start];
+            coords.push(...route.checkpoints);
+            
+            const routeLine = L.polyline(coords, {
+                color: '#ff6b6b',
+                weight: 5,
+                opacity: 0.8
+            }).addTo(map);
+            
+            routeLines.push(routeLine);
+            
+            // Center map on start point
+            map.setView(route.start, 15);
+            
+            updateLocationStatus(`Viewing route: ${route.name}`);
+        }
+        
+        // Delete a saved route
+        function deleteRoute(id) {
+            if (confirm("Are you sure you want to delete this route?")) {
+                routes = routes.filter(r => r.id !== id);
+                renderRoutes();
+                updateLocationStatus("Route deleted");
+            }
+        }
+        
+        // Initialize the app
+        function init() {
+            updateCheckpointCount();
+            renderRoutes();
+            
+            // Add a sample start point for demo purposes
+            setTimeout(() => {
+                if (!currentRoute.start) {
+                    const sampleStart = [51.505, -0.09];
+                    startMarker = L.marker(sampleStart, {
+                        title: "Start Point",
+                        draggable: true
+                    }).addTo(map)
+                    .bindPopup("Start Point")
+                    .openPopup();
+                    
+                    currentRoute.start = [...sampleStart];
+                    updateLocationStatus("Sample start point set");
+                    updateCheckpointCount();
+                }
+            }, 1000);
+        }
+        
+        // Initialize when page loads
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
